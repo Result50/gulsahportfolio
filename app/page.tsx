@@ -39,11 +39,20 @@ export default function Home() {
       });
 
       // ---------- load sequence ----------
-      addEventListener('load',()=>{
-        document.getElementById('portrait').classList.add('in');
+      // Run straight away rather than waiting for window 'load': in Next.js the
+      // component mounts after that event has already fired, so a listener here
+      // would never run and the portrait/headline would stay invisible.
+      function playIntro(){
+        const pt=document.getElementById('portrait');
+        if(pt) pt.classList.add('in');
         const fills=document.querySelectorAll('.intro-copy h1 .f');
-        fills.forEach((f,i)=>{f.style.transition='transform .9s cubic-bezier(.2,.8,.2,1)';f.style.transitionDelay=(.15+i*.12)+'s';requestAnimationFrame(()=>f.style.transform='translateY(0)');});
-      });
+        fills.forEach((f,i)=>{
+          f.style.transition='transform .9s cubic-bezier(.2,.8,.2,1)';
+          f.style.transitionDelay=(.15+i*.12)+'s';
+          requestAnimationFrame(()=>{ f.style.transform='translateY(0)'; });
+        });
+      }
+      requestAnimationFrame(()=>requestAnimationFrame(playIntro));
 
       // ---------- reveals ----------
       const io=new IntersectionObserver((es)=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.14});
