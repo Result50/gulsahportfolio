@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Selin Aydın — Mimar",
-  description: "İstanbul merkezli bağımsız mimar. Konut, kültür ve kamusal ölçekte mekân tasarımı.",
+  title: "Gülşah Seran — Mimar",
+  description: "İstanbul merkezli mimar. Aydınlatma stratejileri, iç mekân ve mekânsal ürün tasarımı.",
 };
 
 export default function RootLayout({

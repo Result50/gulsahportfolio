@@ -38,7 +38,7 @@
 
   /* ---------- HERO = ABOUT / CV ---------- */
   .intro{padding:150px 0 90px;}
-  .intro-top{display:grid;grid-template-columns:.82fr 1.18fr;gap:64px;align-items:start;}
+  .intro-top{display:grid;grid-template-columns:.62fr 1.38fr;gap:56px;align-items:start;}
 
   /* black & white portrait */
   .portrait{position:relative;aspect-ratio:4/5;overflow:hidden;background:#dedcd4;border-radius:2px;
@@ -53,9 +53,9 @@
 
   .intro-copy .eyebrow{display:flex;align-items:center;gap:14px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--blue);margin-bottom:24px;}
   .intro-copy .eyebrow .bar{width:40px;height:1px;background:var(--blue);}
-  .intro-copy h1{font-family:'Anton',sans-serif;text-transform:uppercase;line-height:.9;letter-spacing:-.01em;font-size:clamp(2.6rem,6.2vw,5.4rem);margin-bottom:26px;}
+  .intro-copy h1{font-family:'Anton',sans-serif;text-transform:uppercase;line-height:.9;letter-spacing:-.01em;font-size:clamp(2.1rem,4.6vw,4rem);margin-bottom:26px;}
   .intro-copy h1 .it{font-family:'Instrument Serif',serif;font-style:italic;text-transform:none;letter-spacing:0;color:var(--blue);}
-  .intro-copy h1 .mm{color:var(--blue);}
+  .intro-copy h1 .mm{color:var(--ink);}
   .intro-copy h1 .line{display:block;overflow:hidden;}
   .intro-copy h1 .line .f{display:inline-block;transform:translateY(105%);}
   .intro-copy .big{font-family:'Instrument Serif',serif;font-size:clamp(1.35rem,2.2vw,1.9rem);line-height:1.28;margin-bottom:22px;max-width:36ch;}

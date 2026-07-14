@@ -22,14 +22,21 @@ export default function Home() {
       mb.onclick=()=>{mb.classList.toggle('open');nl.classList.toggle('open');};
       nl.querySelectorAll('a').forEach(a=>a.onclick=()=>{mb.classList.remove('open');nl.classList.remove('open');});
 
-      // "Projelere geç" -> center the book in the viewport
+      // "Projelere geç" -> centre the book AND its controls, allowing for the fixed header
       function centerBook(){
-        const scene=document.getElementById('scene');
-        const r=scene.getBoundingClientRect();
-        const target=window.scrollY+r.top-(window.innerHeight-r.height)/2;
+        const stage=document.querySelector('.stage');   // book + controls together
+        if(!stage) return;
+        const headerH=(document.getElementById('header')?.offsetHeight)||70;
+        const r=stage.getBoundingClientRect();
+        const usable=window.innerHeight-headerH;        // space actually visible under the header
+        const target=window.scrollY+r.top-headerH-Math.max(0,(usable-r.height)/2);
         window.scrollTo({top:Math.max(0,target),behavior:'smooth'});
       }
-      document.getElementById('toWork').addEventListener('click',e=>{e.preventDefault();centerBook();});
+      // measure after layout settles, otherwise the first click lands short
+      document.getElementById('toWork').addEventListener('click',e=>{
+        e.preventDefault();
+        requestAnimationFrame(()=>requestAnimationFrame(centerBook));
+      });
 
       // ---------- load sequence ----------
       addEventListener('load',()=>{
@@ -47,27 +54,52 @@ export default function Home() {
       function ensureAudio(){ if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
       function paperFlip(){
         if(!audioCtx) return;
-        const ctx=audioCtx, now=ctx.currentTime, dur=0.42;
-        // filtered noise burst = paper swish
-        const buf=ctx.createBuffer(1, Math.floor(ctx.sampleRate*dur), ctx.sampleRate);
-        const data=buf.getChannelData(0);
-        for(let i=0;i<data.length;i++){
-          const t=i/data.length;
-          // noise that fades in then out, with a little crackle
-          const env=Math.sin(Math.PI*t)*(1-t*0.3);
-          data[i]=(Math.random()*2-1)*env*0.5;
+        const ctx=audioCtx, now=ctx.currentTime, dur=0.55;
+        const len=Math.floor(ctx.sampleRate*dur);
+        const buf=ctx.createBuffer(1, len, ctx.sampleRate);
+        const d=buf.getChannelData(0);
+
+        // Paper rustle = dense high-frequency crackle, not a low thump.
+        // Build noise whose density swells in the middle (page passing) and
+        // sprinkle sharp micro-transients on top (fibres separating).
+        for(let i=0;i<len;i++){
+          const t=i/len;
+          // swell: quiet -> loud -> quiet, weighted slightly to the front
+          const swell=Math.pow(Math.sin(Math.PI*Math.pow(t,0.85)),1.6);
+          d[i]=(Math.random()*2-1)*swell*0.35;
         }
+        // micro-crackles
+        const crackles=26;
+        for(let c=0;c<crackles;c++){
+          const pos=Math.floor((0.1+Math.random()*0.85)*len);
+          const amp=(0.15+Math.random()*0.5);
+          for(let j=0;j<40 && pos+j<len;j++){
+            d[pos+j]+=(Math.random()*2-1)*amp*Math.exp(-j/6);
+          }
+        }
+        // normalise softly
+        for(let i=0;i<len;i++){ d[i]=Math.max(-1,Math.min(1,d[i])); }
+
         const src=ctx.createBufferSource(); src.buffer=buf;
-        const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=0.8;
-        // sweep the filter up like a page sliding past
-        bp.frequency.setValueAtTime(900, now);
-        bp.frequency.exponentialRampToValueAtTime(3200, now+dur*0.6);
-        bp.frequency.exponentialRampToValueAtTime(1200, now+dur);
+
+        // Kill the low end entirely -- that was the "bass drum" problem.
+        const hp=ctx.createBiquadFilter(); hp.type='highpass';
+        hp.frequency.setValueAtTime(1400, now);
+        hp.Q.value=0.5;
+
+        // Bright band that sweeps up then settles, like paper sliding past the ear.
+        const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=0.6;
+        bp.frequency.setValueAtTime(2600, now);
+        bp.frequency.linearRampToValueAtTime(6500, now+dur*0.45);
+        bp.frequency.linearRampToValueAtTime(3200, now+dur);
+
         const g=ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(0.7, now+0.04);
+        g.gain.exponentialRampToValueAtTime(0.32, now+0.07);
+        g.gain.exponentialRampToValueAtTime(0.18, now+dur*0.55);
         g.gain.exponentialRampToValueAtTime(0.0001, now+dur);
-        src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+
+        src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(ctx.destination);
         src.start(now); src.stop(now+dur);
       }
 
@@ -151,7 +183,7 @@ export default function Home() {
         <div className="cursor" id="cursor"></div>
 
         <header id="header"><div className="wrap nav">
-          <div className="logo"><span className="blip"></span>Selin Aydın</div>
+          <div className="logo"><span className="blip"></span>Gülşah Seran</div>
           <ul className="nav-links" id="navLinks">
             <li><a href="#about">Hakkında</a></li>
             <li><a href="#work">Projeler</a></li>
@@ -175,12 +207,13 @@ export default function Home() {
               <div className="intro-copy">
                 <div className="eyebrow"><span className="bar"></span>Hakkında</div>
                 <h1>
-                  <span className="line"><span className="f">Selin Aydın<span className="mm">, mimar</span></span></span>
+                  <span className="line"><span className="f">Gülşah Seran<span className="mm">, mimar</span></span></span>
                 </h1>
-                <p>İstanbul merkezli bağımsız bir mimarım. Her projeye arazinin ve kullanıcının koşullarını dinleyerek başlıyor; gösterişten çok netliği, süslemeden çok malzemenin doğal karakterini önemsiyorum. Konut, restorasyon ve kültürel yapı ölçeklerinde çalıştım.</p>
-                <p>Bugün ışığın, boşluğun ve dokunun bir araya geldiği yaşanabilir mekânlar tasarlamaya odaklanıyorum.</p>
+                <p>Kadir Has Üniversitesi Mimarlık mezunuyum. Proje odaklı tasarım geliştirme, teknik ürün danışmanlığı ve müşteri yönelimli çözümler üretme deneyimim var. Şu anda HEKA Lighting &amp; Design'da proje geliştirme departmanında; aydınlatma stratejileri, iç mekân ve mekânsal ürün tasarımı, teknik hesaplamalar ve teklif hazırlığıyla mimari projelere katkı sunuyorum.</p>
+                <p>Mimarlar, proje paydaşları ve satış ekipleriyle birlikte çalışarak hem işlevsel hem ticari olarak uygulanabilir çözümler geliştiriyorum. Hızlı, esnek ve analitik çalışmayı; sürdürülebilir ve yenilikçi yaklaşımları önemsiyorum.</p>
                 <div className="intro-actions">
-                  <a href="#" className="btn solid">↓ CV'yi indir (PDF)</a>
+                  <a href="/cv-gulsah-seran-tr.pdf" className="btn solid" download>↓ CV (Türkçe)</a>
+                  <a href="/cv-gulsah-seran-en.pdf" className="btn solid" download>↓ CV (English)</a>
                   <a href="#work" className="btn ghost" id="toWork">Projelere geç →</a>
                 </div>
               </div>
@@ -190,28 +223,41 @@ export default function Home() {
             <div className="cv">
               <div className="cv-block wide" data-cv>
                 <h4><span className="n">i.</span>Deneyim</h4>
-                <div className="cv-row"><div className="yr">2021—</div><div><div className="role">Bağımsız Mimar</div><div className="org">Kendi stüdyosu · İstanbul</div></div></div>
-                <div className="cv-row"><div className="yr">2018—21</div><div><div className="role">Proje Mimarı</div><div className="org">XYZ Mimarlık · İstanbul</div></div></div>
-                <div className="cv-row"><div className="yr">2016—18</div><div><div className="role">Mimar</div><div className="org">ABC Studio · İzmir</div></div></div>
+                <div className="cv-row"><div className="yr">2024—</div><div><div className="role">Mimar &amp; Aydınlatma Proje Uzmanı</div><div className="org">HEKA Lighting &amp; Design · Başakşehir, İstanbul</div></div></div>
+                <div className="cv-row"><div className="yr">2024</div><div><div className="role">Stajyer Mimar</div><div className="org">APEX Yapı &amp; Mimarlık · Caddebostan, İstanbul</div></div></div>
+                <div className="cv-row"><div className="yr">2023—24</div><div><div className="role">Mimari İlişkiler Satış Stajyeri</div><div className="org">Eczacıbaşı Vitra Karo · Levent, İstanbul</div></div></div>
+                <div className="cv-row"><div className="yr">2023</div><div><div className="role">Mimar &amp; Tasarımcı İlişkileri Pazarlama Stajyeri</div><div className="org">Eczacıbaşı Vitra Karo · Levent, İstanbul</div></div></div>
+                <div className="cv-row"><div className="yr">2022</div><div><div className="role">Stajyer Mimar</div><div className="org">Sera Group · Topkapı 29 Şantiyesi, İstanbul</div></div></div>
               </div>
+
               <div className="cv-block wide" data-cv>
                 <h4><span className="n">ii.</span>Eğitim</h4>
-                <div className="cv-row"><div className="yr">2014—16</div><div><div className="role">Y. Lisans, Mimarlık</div><div className="org">İTÜ · İstanbul</div></div></div>
-                <div className="cv-row"><div className="yr">2010—14</div><div><div className="role">Lisans, Mimarlık</div><div className="org">ODTÜ · Ankara</div></div></div>
+                <div className="cv-row"><div className="yr">2020—24</div><div><div className="role">Mimarlık Lisans</div><div className="org">Kadir Has Üniversitesi · GPA 3.07 / 4.00</div></div></div>
               </div>
-              <div className="cv-block" data-cv>
-                <h4><span className="n">iii.</span>Yetkinlik</h4>
-                <div className="chips"><span>AutoCAD</span><span>Revit</span><span>Rhino</span><span>SketchUp</span><span>V-Ray</span><span>Adobe</span><span>Maket</span></div>
+
+              <div className="cv-block wide" data-cv>
+                <h4><span className="n">iii.</span>Sertifikalar</h4>
+                <div className="cv-row"><div className="yr">2024</div><div><div className="role">Autodesk 3ds Max Achievement Certificate</div><div className="org">Academy of Arts and Design, Londra</div></div></div>
+                <div className="cv-row"><div className="yr">2020</div><div><div className="role">İletişim &amp; Networking Eğitimi</div><div className="org">YTÜ Kalite ve Verimlilik Kulübü</div></div></div>
+                <div className="cv-row"><div className="yr">2020</div><div><div className="role">Case Yıldız — Vaka Analizi Eğitimi</div><div className="org">YTÜ Kalite ve Verimlilik Kulübü</div></div></div>
               </div>
+
               <div className="cv-block" data-cv>
-                <h4><span className="n">iv.</span>Ödüller</h4>
-                <div className="cv-row"><div className="yr">2024</div><div><div className="role">Ulusal Mimarlık, Mansiyon</div><div className="org">Sanat Pavyonu</div></div></div>
-                <div className="cv-row"><div className="yr">2023</div><div><div className="role">Restorasyon Övgü Ödülü</div><div className="org">Taş Konak</div></div></div>
+                <h4><span className="n">iv.</span>Programlar</h4>
+                <div className="chips"><span>AutoCAD</span><span>Rhinoceros 3D</span><span>3ds Max</span><span>SketchUp</span><span>Chaos Corona</span><span>Chaos V-Ray</span><span>Photoshop</span><span>Illustrator</span><span>InDesign</span><span>MS Office</span></div>
               </div>
+
               <div className="cv-block" data-cv>
-                <h4><span className="n">v.</span>İletişim</h4>
-                <div className="cv-row"><div className="yr">E</div><div><div className="role">selin@ornek.com</div><div className="org">Yeni işler için</div></div></div>
-                <div className="cv-row"><div className="yr">T</div><div><div className="role">+90 000 000 00 00</div><div className="org">İstanbul, TR</div></div></div>
+                <h4><span className="n">v.</span>Gönüllü Deneyim</h4>
+                <div className="cv-row"><div className="yr">2020—21</div><div><div className="role">Yönetim Kurulu Üyesi</div><div className="org">Kadir Has Üniv. Mimarlık Kulübü</div></div></div>
+                <div className="cv-row"><div className="yr">2020—23</div><div><div className="role">Organizasyon Ekibi Üyesi</div><div className="org">YTÜ Kalite ve Verimlilik Kulübü</div></div></div>
+              </div>
+
+              <div className="cv-block" data-cv>
+                <h4><span className="n">vi.</span>İletişim &amp; Diller</h4>
+                <div className="cv-row"><div className="yr">E</div><div><div className="role">gulsahserann@gmail.com</div><div className="org">Yeni projeler için</div></div></div>
+                <div className="cv-row"><div className="yr">T</div><div><div className="role">+90 542 342 40 83</div><div className="org">İstanbul, TR</div></div></div>
+                <div className="cv-row"><div className="yr">—</div><div><div className="role">Türkçe (ana dil) · İngilizce (C2)</div><div className="org">Ehliyet: B sınıfı</div></div></div>
               </div>
             </div>
           </div>
@@ -260,17 +306,17 @@ export default function Home() {
           <div className="wrap">
             <div className="eyebrow2"><span className="bar"></span>İletişim<span className="bar"></span></div>
             <div className="contact-grid">
-              <a href="mailto:selin@ornek.com" className="c-tile">
+              <a href="mailto:gulsahserann@gmail.com" className="c-tile">
                 <span className="c-lbl">E-posta</span>
-                <span className="c-val">selin@ornek.com</span>
+                <span className="c-val">gulsahserann@gmail.com</span>
                 <span className="c-arr">↗</span>
               </a>
-              <a href="tel:+900000000000" className="c-tile">
+              <a href="tel:+905423424083" className="c-tile">
                 <span className="c-lbl">Telefon</span>
-                <span className="c-val">+90 000 000 00 00</span>
+                <span className="c-val">+90 542 342 40 83</span>
                 <span className="c-arr">↗</span>
               </a>
-              <a href="https://linkedin.com" target="_blank" rel="noopener" className="c-tile">
+              <a href="https://www.linkedin.com/in/gülşah-seran" target="_blank" rel="noopener" className="c-tile">
                 <span className="c-lbl">Sosyal</span>
                 <span className="c-val">LinkedIn</span>
                 <span className="c-arr">↗</span>
@@ -290,7 +336,7 @@ export default function Home() {
         </section>
 
         <footer><div className="wrap foot">
-          <div className="logo">Selin Aydın</div>
+          <div className="logo">Gülşah Seran</div>
           <div>Mimar · İstanbul</div>
           <div>© 2026 — Tüm hakları saklıdır</div>
         </div></footer>
